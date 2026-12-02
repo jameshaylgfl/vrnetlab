@@ -33,6 +33,19 @@ DAY0_READY = (
     r"|^[\w.-]+(/[\w.-]+)*> "
 )
 
+# DISK: which bus the boot disk is on. `ide` is what this launcher has
+# always used and stays the default. `virtio` is what Cisco's own KVM
+# instructions use (`--disk ...,bus=virtio`), and it is far faster to BOOT
+# from: the ASAv boot loader reads the 100 MB image through the BIOS, which
+# on emulated IDE is PIO - about a megabyte a second - and a first boot
+# does that twice, because the ASAv reboots once to apply its platform
+# type. Measured on one host, same image, same day0 config: 6 min 10 s to
+# the first prompt on ide, 3 min 11 s on virtio; each silent boot-loader
+# phase went from about 100 s to about 13 s.
+#
+# Opt-in with ASAV_DISK_IF=virtio, so without it this image is unchanged.
+DISK_IF = os.environ.get("ASAV_DISK_IF", "ide")
+
 # ASA has some password complexity requirements
 ENABLE_PASSWORD = "CiscoAsa1!"
 
@@ -74,6 +87,7 @@ class ASAv_vm(vrnetlab.VM):
             disk_image=disk_image,
             ram=2048,
             cpu="Nehalem",
+            driveif=DISK_IF,
         )
         self.hostname = hostname
         self.nic_type = "e1000"
